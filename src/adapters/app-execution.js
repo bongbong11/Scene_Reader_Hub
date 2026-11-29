@@ -42,7 +42,9 @@ export function createAppExecution({window,document,snapshot,apply,report=()=>{}
   guard();const result=await apply(job,now,guard,value);guard();remove(job);emit('APP_RESULT_APPLIED');return {done:true,result};
  }
  async function run(options,signal,local){
-  let job=read(),connection=await connect();
+  let job;
+  try{job=read();}catch(error){if(typeof window.SceneReaderExecutionBridge?.request!=='function')return await local();throw error;}
+  const connection=await connect();
   if(!connection){if(job)throw appError('APP_PENDING');return await local();}
   if(busy)throw appError('APP_PENDING');busy=true;
   const abort=()=>{if(job){save({...job,cancelRequested:true});if(connection)void cancel(connection,job).catch(()=>emit('APP_CANCEL_PENDING','warning'));}};

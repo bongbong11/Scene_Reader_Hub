@@ -11,6 +11,7 @@ function harness(){const env=surface(),packets=[],events=[];let binding='source-
  return {...env,packets,events,make,run:client=>client.run({},undefined,async()=>{local++;return 'local';}),get applied(){return applied;},get local(){return local;},set binding(v){binding=v;},set failSubmit(v){failSubmit=v;},set state(v){state=v;}};
 }
 // Output-only notification events never count as an execution bridge.
+for(const mode of ['denied','malformed']){const h=harness();delete h.window.SceneReaderExecutionBridge;h.window.localStorage.getItem=()=>{if(mode==='denied')throw Error('Unavailable');return '{malformed';};const c=h.make();assert.equal(await h.run(c),'local');assert.equal(h.local,1);assert.equal(h.packets.length,0);c.dispose();}
 {const h=harness();delete h.window.SceneReaderExecutionBridge;h.window.OutputNotifications={request(){throw Error('must not call');}};const c=h.make();assert.equal(await h.run(c),'local');assert.equal(h.packets.length,0);assert.equal(h.data.size,0);c.dispose();}
 {const h=harness();h.window.top={};const c=h.make();assert.equal(await h.run(c),'local');assert.equal(h.packets.length,0);c.dispose();}
 for(const change of [{origin:'https://other.invalid'},{version:2},{runtimeVersion:'unsupported'}]){const h=harness(),original=h.window.SceneReaderExecutionBridge.request;h.window.SceneReaderExecutionBridge.request=async p=>({...await original(p),...change});const c=h.make();assert.equal(await h.run(c),'local');assert.equal(h.packets.filter(p=>p.method==='submit').length,0);c.dispose();}

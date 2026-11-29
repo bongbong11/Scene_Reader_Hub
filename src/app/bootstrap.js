@@ -297,6 +297,7 @@ let {optionsHtml, createDialog, createWandEntry, createExtensionSettings, openSc
 });
 
 let {cachedJudgmentMatches, onLorebookUpdated, onBeforeGeneration, onChatChanged,prepareFallback} = createGenerationLifecycle({
+    get resumePostOutput(){return resumePostOutput;},
     get analysis() { return analysis; },
     checkVisibility:()=>visibility?.check(),
     isStorageBusy:()=>sharedStorage.isBusy(),
@@ -383,6 +384,8 @@ const seasonalDate=createSeasonalDate({
     render:seasonalDateUi.render,confirm:seasonalDateUi.confirm,
 });
 let {init} = createStartup({
+    get initPostOutput(){return initPostOutput;},
+    get resumePostOutput(){return resumePostOutput;},
     get analysis() { return analysis; },
     initVisibility:()=>{void visibility.check({notify:false});visibilityAdapter.init();seasonalDate.init(eventSource,event_types);},
     get hub() { return hub; },
@@ -665,7 +668,8 @@ let {emotionStorage, sharedStorage, companionStorage, storagePost, loadReasonerP
 
 
 
-let {onCharacterMessageReceived, onUserMessageSent, rollbackChangedOutput, onAssistantOutputChanged, applyStoredInjection, clearInjection, waitForOutputChanges} = createOutputLifecycle({
+let {initPostOutput,resumePostOutput,onCharacterMessageReceived, onUserMessageSent, rollbackChangedOutput, onAssistantOutputChanged, applyStoredInjection, clearInjection, waitForOutputChanges} = createOutputLifecycle({
+    get loadStateHistory(){return loadStateHistory;},
     get emotionStorage(){return emotionStorage;},
     placement,
     get analysis() { return analysis; },

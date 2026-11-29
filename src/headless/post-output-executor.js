@@ -100,7 +100,7 @@ export function createHeadlessPostOutputExecutor({createBindings,storage,integra
    const published=await storage.publish({...request,expected:saved,chat:strip(rec),history:histories.get(chatKey)||[],...(emotionDirty?{emotion}:{}),output:{rawHash:identity.rawOutputHash,text:message.mes,cleanHash:outputHash(message.mes)},results});
    await guard();
    if(!published?.results||!published.receipts||!same(Object.keys(published.results).sort(),Object.keys(results).sort())||Object.values(published.results).some(item=>!['completed','partial','skipped','failed','cancelled','unknown'].includes(item?.state)))throw fail('POST_OUTPUT_READBACK_FAILED');
-   const status={protocol:'scene-reader.execution',version:1,runtimeVersion:HUB_VERSION,operation:POST_OUTPUT_OPERATION,jobId:job.jobId,scope:job.scope,binding:job.binding,identity:{messageId:identity.messageId,swipeId:identity.swipeId,rawOutputHash:identity.rawOutputHash,messageRevision:identity.messageRevision},state:postOutputState(published.results),results:published.results,receipts:published.receipts};
+   const status={protocol:'scene-reader.execution',version:1,runtimeVersion:HUB_VERSION,operation:POST_OUTPUT_OPERATION,jobId:job.jobId,scope:job.scope,binding:job.binding,identity:{messageId:identity.messageId,swipeId:identity.swipeId,rawOutputHash:identity.rawOutputHash,messageRevision:identity.messageRevision},state:published.delivery==='deferred'?'ready':postOutputState(published.results),...(published.delivery==='deferred'?{delivery:'deferred',collectionState:postOutputState(published.results)}:{}),results:published.results,receipts:published.receipts};
    await storage.finish({...request,status});return status;
   }finally{signal?.removeEventListener('abort',cancel);cancel();}
  }

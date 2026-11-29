@@ -1,209 +1,143 @@
-# Completed-output collection for application hosts
+# Deferred answer collection for application hosts
 
-This optional operation runs the existing emotion and continuity collectors after
-an authenticated host has received and saved a complete RP answer. It does **not**
-receive a model stream, generate the main answer, or make a WebView survive in the
-background. Native answer reception, completion evidence, durable jobs, account
-isolation, source leases and notifications remain host responsibilities.
+The default app route collects emotion and continuity into a **private app result**.
+On return, the visible extension checks the target answer and applies the result
+through its existing session/emotion save functions. The app does not rewrite ST
+answers, Hub sessions, history or emotion documents in the background.
 
-Create transport/storage/executor instances per authenticated origin and account;
-do not rebind a cached transport to another account. Use isolated module realms
-for host factories that retain module-scoped state, as in the judgment runtime.
+Ordinary browsers and unsupported apps retain the existing browser collectors.
+They do not enter the deferred result path or read its private bookkeeping.
+There is no app-use checkbox and no idle or hidden-page polling.
 
-## Entry and execution
+## App execution
 
 ```js
-import {createHeadlessPostOutputExecutor} from '../src/headless/post-output-executor.js';
-import {createPostOutputStorage} from '../src/headless/post-output-storage.js';
-import {createHeadlessStorage} from '../src/headless/storage.js';
-import {createPostOutputEmotionStorage} from '../src/headless/post-output-emotions.js';
-
-const session = createHeadlessStorage({post: authenticatedStoragePost, lease});
-const emotions = createPostOutputEmotionStorage({post: authenticatedStoragePost});
-const storage = createPostOutputStorage({session, emotions, output, ledger, lease});
-const executor = createHeadlessPostOutputExecutor({createBindings, storage, integrations});
-const status = await executor.execute(acceptedJob, {signal: cancellationSignal});
+import {createDeferredPostOutputExecutor} from '../src/headless/deferred-post-output.js';
+const executor = createDeferredPostOutputExecutor({createBindings, resultStore});
+const status = await executor.execute(acceptedJob, {signal});
+// status.state === 'ready' means collected and privately retained, NOT applied.
 ```
 
-`createBindings(input,{runtime,signal,integrations})` supplies the authenticated
-`connectionRequestService` and optionally `requestWithConnectionProfile`. Use the
-existing profile adapter described in [headless runtime](headless-runtime.md).
-The executor uses `createOutputEvents`, `collectMainOutputState`,
-`createEmotionRuntime`, `collectProfileOutputState` and `createAuxiliaryRuntime`.
-No questions, prompt prose or parsers are reimplemented by the host. No DOM,
-visible getContext, bootstrap or browser collector delegation is used.
+The executor reuses the existing output lifecycle, both emotion collectors and
+continuity runtime. Questions, prompts and parsers are unchanged. It supplies
+snapshot-local context and writes; no DOM or visible-page collector is used.
+The complete-collection path waits for the emotion task before continuity so
+that snapshot-local registration does not race another collector's mutation.
+The ordinary browser's detached timing remains unchanged.
 
-Settings, record/history, context and generation cycle are snapshot-local.
-The executor supplies its own state maps, write queue and preparation-independent
-idle state. It waits for actual collector tasks and continuity completion, not
-only task registration. Model requests receive cancellation and source checks.
-Main-output collection never switches to profile analysis when metadata is absent.
-Partial values and zero values retain the existing parser semantics.
+`acceptedJob` retains the existing post-output-v1 input contract:
 
-## Accepted input
+- `{jobId,scope,binding,input}`, with opaque IDs and authenticated account scope.
+- `input.contract=1`, exact installed runtimeVersion, operation `post-output-v1`.
+- `identity`: origin, chatKey, generationId, stable messageId, messageRevision,
+  contextRevision, settingsRevision, selected swipeId and SHA-256 rawOutputHash.
+- For RP, preparationSource (`app`/`browser`), preparationJobId and preparationReceipt.
+  App preparation verifies the completed appExecutionV1 marker; browser preparation
+  uses SHA-256 of JSON.stringify(record.lastJudgment). Cycle inputKey must match.
+- `rawOutput`, authenticated completion evidence (`state`, `source`, `finishReason`,
+  durable `receipt`), context with ordered source messages, record and history.
+- Captured settings, characterStore and original generation cycle with mode,
+  startedAt, inputKey, stateRoster, stateCollectorMode, stateCaptureEnabled and
+  stateCollectionPaused. Do not infer missing RP generation metadata.
+- `independentEmotion` and, when enabled, `emotionSnapshot:{data,revision}` from
+  the existing independent document. The existing storage mode is preserved.
+- `integrations:[]`. Required external output integrations are not committed by
+  this deferred route; request ordinary browser execution for those outputs.
 
-The job is `{jobId,scope,binding,input}`; jobId/scope are 1–128 opaque ASCII
-letters, digits, underscores or hyphens. scope identifies the authenticated account.
+binding equals SHA-256 of JSON.stringify(identity), both inside and outside
+input. It is not an authentication token. The host authenticates origin/account,
+links the real completed answer to its generation/preparation, and supplies the
+original snapshot. An output notification alone is not completion evidence.
 
-`input` contains:
+createBindings supplies the existing authenticated connection-profile service
+and optional requestWithConnectionProfile, as in [headless runtime](headless-runtime.md).
+API keys and model authentication stay in host-owned credential storage, not in
+job packets or logs. Use isolated host/transport instances per account.
 
-| Field | Meaning |
+The app implements four private resultStore methods:
+
+- `current(request)`: current authenticated scope and cancellation/supersession.
+  This does not claim to lock the live ST answer or protect server writes.
+- `claim(request)`: durable exclusive ownership shared with browser claims.
+  Return `{state:'owned'}`, `{state:'terminal',status}`, or an unresolved state.
+- `put({...request,bundle})`: privately persist the result bundle before ready.
+- `finish({...request,status})`: retain the safe status and delivery acknowledgement.
+
+An accepted job survives disconnect/reload. Same IDs join one execution. Native
+ownership also deduplicates the same completed output across different delivery
+attempts. Unknown upstream execution after process loss is not automatically
+reissued. Cancellation prevents ready delivery; late results cannot undo it.
+
+## Browser handoff and return
+
+Negotiate the usual scene-reader.execution version-1 hello, exact runtime version,
+nonce/origin echo and mainFrame, plus these capabilities:
+
+`durable-jobs`, `idempotent-submit`, `status-query`, `explicit-cancel`,
+`origin-main-frame`, `completed-output-source-v1`, `post-output-deferred-v1`.
+
+**guarded-cas-commit is not required for this deferred collection operation.**
+It is still required by the separate direct judgment/storage operation. Never
+advertise direct guarded storage merely to enable deferred collection.
+
+All deferred RPC envelopes contain protocol, version, runtimeVersion,
+operation `post-output-deferred-v1`, actual allowed origin and authenticated scope.
+The native host validates the real calling frame/origin for every request.
+
+| Method | Request / response |
 | --- | --- |
-| contract / runtimeVersion / operation | `1`, exact installed `HUB_VERSION`, `post-output-v1` |
-| identity | origin, chatKey, generationId, stable messageId, messageRevision, contextRevision, settingsRevision, swipeId, rawOutputHash; RP additionally links preparationSource, preparationJobId and preparationReceipt |
-| binding | SHA-256 of `JSON.stringify(identity)`; must equal the outer binding |
-| completion | state `completed`, source, finishReason and authenticated durable completion/save receipt |
-| rawOutput | actual unmodified answer, not a translation, display string or previously cleaned text |
-| context | plain ST context with ordered messages, stable IDs, selected swipe, visibility, roles and source metadata |
-| record / history | original Hub session and history, preserving existing identifiers and preparation marker |
-| settings / characterStore | captured settings and character definitions/versions; enabled, continuityEnabled and characterStore.enabled are explicit booleans |
-| cycle | original mode/startedAt/inputKey; for RP: stateRoster, stateCollectorMode, stateCaptureEnabled, stateCollectionPaused and original chatKey when present |
-| independentEmotion | whether the existing independent emotion document is active |
-| integrations | required output integrations as `{name,version}`; currently `vault` is supported; `[]` means none |
+| output-claim | Request identity `{chatKey,messageId,outputIndex,swipeId,rawOutputHash}`, target digest and browserOnly. Reply echoes target and grants `owner:'native'` with jobId/binding, or `owner:'browser'` with an exclusive leaseId. |
+| output-release | Browser finishes its existing collectors, then sends identity/target/leaseId and `settled` or `unknown`. Settled means task promises finished, not that every collector succeeded. |
+| output-pending | Request chatKey; return `jobs:[{jobId,binding}]` for this authenticated chat, at most 32 per response. Include unacknowledged ready results. |
+| output-result | Request jobId/binding; echo them and return state. `ready` also includes the private result bundle produced by the executor. |
+| output-ack | Request jobId/binding and `applied` or `discarded`; persist and echo that acknowledgement. |
 
-The host MUST validate the snapshot against authenticated live source versions,
-selected profile/settings, completion receipt and the preparation receipt. A
-nonempty receipt field is not evidence by itself. The binding is an identity
-digest, **not** an authentication token. Never accept caller-provided API keys,
-upstream URLs, paths or account overrides inside this input.
+Echo protocol/version/runtimeVersion/operation/scope on every response. Binding
+and job ownership cannot change on reconnect. Do not infer identity from the
+auxiliary outputIndex alone. browserOnly is set for active unsupported output
+integrations; grant the normal browser route without starting a native collector.
+The deferred executor rejects required integrations before starting model calls.
 
-For RP, preparationSource is `app` or `browser`. The saved judgment inputKey must
-match the original cycle. App preparation requires the matching completed
-`appExecutionV1` jobId/scope and its binding as preparationReceipt. Browser
-preparation uses SHA-256 of `JSON.stringify(record.lastJudgment)` as its receipt;
-an old app marker must not be mistaken for the current browser preparation.
-The native generation receipt must bind this preparation to the actual request.
+Returning to the page, generation completion, chat loading and preparation of a
+next answer trigger a result query. A dedicated `scene-reader-output-ready` window
+event may hint that visible results are ready; the extension still queries the
+trusted bridge and validates the response. Event data is never accepted as a result.
+No polling is needed while no work exists or the page is hidden.
 
-The target is resolved by stable messageId and selected swipe; outputIndex is
-only a hint in ownership queries. The raw hash must match the saved answer. Do
-not manufacture a missing roster or RP cycle. Non-RP modes retain their existing
-skip behavior and do not require a nonexistent RP preparation receipt.
+The visible extension matches the original chat/message/swipe/content and source
+context. It also checks captured settings/characters and affected stored fields.
+It merges only collector-owned changes into the current record and calls the
+existing saveSession path, preserving unrelated settings, character files and
+independent emotion storage. Metadata cleanup uses the existing parser semantics.
+A mismatch is discarded; it does not invoke the models again. While a foreground
+operation is busy, application waits for the next normal reconciliation trigger.
 
-## Storage, source protection and ownership
+Duplicate delivery compares before/after values, so an ACK loss does not append
+or collect twice. A partial save can be retried without another model request.
+Only acknowledge applied after ordinary foreground saving returns successfully.
+Ready, collected, partially collected and applied remain distinct statuses.
 
-The supplied storage helper uses the ordinary shared session router and chunk/CAS
-transport. Independent emotions retain their existing `emotion` document, fields
-and sourceScope; they are not embedded into session/history. The independent
-document must already exist when that mode is enabled; this executor does not
-silently migrate storage mode. Existing `appExecutionV1` preparation data remains.
+This is the normal foreground saving model, not an atomic cross-client server
+transaction. It does not claim to lock out simultaneous edits made elsewhere.
+The older direct-storage executor/adapter remains available only for hosts that
+actually provide its stronger atomic source/storage contract; it is not the
+automatic completed-output route described here.
 
-Native adapters implement:
-
-- `lease.current(request)`: authenticated account, current raw/known-cleaned reply,
-  context/settings/profile/character/source revisions and cancellation validity.
-- `lease.run(request,fn)`: atomic source/job lease while a write and verification
-  run. All relevant edit/delete/swipe/account/cancel paths must participate.
-- `output.read(request)`: `{text,revision}` for the selected saved answer.
-- `output.compareAndCommit({...request,expected,text})`: guarded revision-checked
-  cleanup of raw metadata using the host's ordinary ST message-save semantics.
-- `ledger.claim(request)`: atomically claim the durable shared browser/native
-  output ledger; return `{state:'owned'}`, `{state:'terminal',status}`, or an
-  unresolved state. Persist accepted input privately before ACK. Never grant
-  native and browser execution simultaneously.
-- `ledger.finish({...request,status})`: durably store a verified terminal status.
-- `ledger.recordReceipt({...request,lane,receipt})`: persist each verified output,
-  emotion or session save receipt as soon as that lane completes. This supports
-  partial-save reconciliation after an interrupted later write. A lost receipt
-  write remains unresolved and must be verified from storage, never replayed as
-  a fresh model request.
-
-The ledger deduplicates origin + authenticated scope + generationId + messageId +
-swipeId + raw hash + operation + collectorMode + runtimeVersion. A duplicate must
-resolve to the original job/status; different input for that job is rejected.
-Process restart with an uncertain model request yields `unknown`, not a fresh
-model call. The executor also joins same-ID in-process calls. Its input validation
-and source guards run before any new collector request.
-
-The source lease must recognize the job's own verified raw-to-clean transform
-and saved Hub/emotion results without allowing unrelated source edits. Hub CAS
-alone cannot protect ST message edits made outside its document. If a host cannot
-provide the required source guard, it must not advertise this operation.
-
-Cleanup, emotion and session are separate storage operations, not a fictitious
-multi-document transaction. The helper verifies each write by readback. A failed
-emotion save does not discard a valid continuity save, and conversely. A source
-change or cancellation stops remaining writes; the durable native ledger must
-retain any already completed receipts for reconciliation, without replaying
-models. A publish/finish interruption is unresolved until the host verifies it.
-
-Vault remains responsible for its own schema and persistence. Its authenticated
-adapter must also use source/cancellation guards and verify its commit before
-returning success. Unsupported required integrations fail explicitly. Failure or
-partial Vault results are not reported as full collection success.
-
-## Browser/native handoff
-
-The ordinary execution `hello` remains compatible. To enable output ownership,
-add ALL of these capabilities to the existing base capabilities:
-
-`post-output-runtime-v1`, `post-output-ownership-v1`, `completed-output-source-v1`.
-
-Do not advertise them until durable answer reception, the shared completion
-ledger **and visible-state reconciliation** are implemented. Keep the bridge
-available while native output jobs exist. Native jobs may run without a visible
-page, but browser collectors must not run independently of this ledger.
-
-Before collecting a browser MESSAGE_RECEIVED, the extension sends:
-
-```
-{protocol:"scene-reader.execution",version:1,runtimeVersion,origin,scope,
- operation:"post-output-v1",method:"output-claim",
- identity:{chatKey,messageId,outputIndex,swipeId,rawOutputHash}}
-```
-
-The native host resolves the authenticated generation and saved output. A null
-stable ID may be used only to locate the true identity using the other evidence;
-the host must not use outputIndex alone or grant a guessed target. Reply:
-
-```
-{protocol:"scene-reader.execution",version:1,runtimeVersion,scope,
- chatKey,messageId,swipeId,rawOutputHash,owner:"native"|"browser",leaseId?,settled?}
-```
-
-`native` means the app already owns the full collection or its terminal record;
-the browser skips collection. `browser` grants an exclusive opaque leaseId only
-after ruling out native ownership. When all browser tasks settle, the extension
-sends `output-release` with the same envelope/identity, leaseId and state
-`settled` or `unknown`. This means the promises settled, not that every collector
-succeeded. Inspect existing saved result statuses before granting a terminal ACK.
-A release ACK may contain `{scope,leaseId,settled:true}` only after verifying the
-saved result and raw/clean transform. Never reassign an uncertain browser lease
-to a native model call merely because the WebView disappeared.
-
-Opaque hashed target/ownership records survive reload; no answer or key is stored
-in them. Claim/release loss does not trigger local collection. Unresolved records
-are retained; only settled entries may be pruned at the bounded 64-entry limit.
-Unsupported bridges and ordinary browsers keep the existing path. An unresolved
-prior claim prevents fallback if the bridge disappears or changes account.
-There is no idle or hidden-page polling and no app-use checkbox.
-
-On native completion/return, the app must reload the authenticated ST message and
-Hub/emotion state, verify original or verified cleaned source/revisions, then
-refresh the visible host state before allowing another generation. It must not
-mark `settled:true` while a stale visible cache can overwrite native results.
-This host synchronization is part of the required native capability; this
-extension does not infer completion from output notification events.
-
-## Results and checks
-
-Terminal status contains protocol/version/runtimeVersion/operation/jobId/scope/
-binding, safe target identity, results and receipts. Emotion and continuity each
-have `completed`, `partial`, `skipped`, `failed`, `cancelled` or `unknown` with a
-safe reasonCode. Overall `partial` preserves independently successful collectors.
-`completed` requires all requested collectors and readback saves to succeed.
-Receipts contain revision/verification metadata and raw/clean hashes, not model
-prose. Log only stages, safe codes and module names; never job packets, credentials,
-answer text, collected prose or raw host errors.
+## Examples and validation
 
 ```
 node examples/post-output.mjs --self-test
 node examples/post-output.mjs ./host-adapter.mjs ./accepted-job.json
-node tests/hub-post-output.mjs
-node tests/hub-post-output-ownership.mjs
+node tests/hub-deferred-output.mjs
+node tests/hub-browser-without-bridge.mjs
 ```
 
-Synthetic checks cover both emotion modes, settings combinations, independent
-storage, collection completion, partial saves, lost ownership replies, duplicate
-jobs, version rejection, cancellation and source changes. These do not prove
-Android background reception or lock-screen behavior; test those in the native
-host using final reply hashes and durable save receipts.
+The host module exports createHost returning createBindings/resultStore/report.
+Tests compare the no-app browser against the pre-bridge lifecycle, and exercise
+private collection, both emotion modes, normal foreground save, duplicate results,
+partial-save retry, source changes and return reconciliation without direct server
+writes. Real Android answer reception, background lifetime and completion evidence
+must be tested by the app. No server plugin update is required by this deferred route.
+
+Never log the job, bundle, answer, collected prose, private instructions, keys or
+raw provider errors. Keep only stage/module names and safe error codes in logs.

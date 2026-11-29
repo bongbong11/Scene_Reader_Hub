@@ -210,6 +210,7 @@ async function onChatChanged() {
     await deps.checkVisibility?.();
     await deps.loadStateHistory();
     if(chatKey!==deps.stateChatKey())return;
+    const resumed=deps.resumePostOutput?.();if(resumed)await resumed;
     deps.setFormValues();
     deps.renderAll();
 }
@@ -220,6 +221,7 @@ async function prepareBeforeGeneration(type,data={},dryRun=false,trigger='after_
         deps.hub.report('trigger','GENERATION_SKIPPED',{trigger,type:String(type||'normal'),dryRun:Boolean(dryRun)});
         return prepareGeneration(type,data,dryRun);
     }
+    const resumed=deps.resumePostOutput?.();if(resumed)await resumed;
     await deps.checkVisibility?.();
     const pendingUserText=deps.pendingComposerText(type,data,deps.document.getElementById('send_textarea')?.value);
     const cycleSalt=deps.generationCycleSalt(deps.getContext().chat,type,data);

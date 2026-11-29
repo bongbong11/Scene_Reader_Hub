@@ -5,7 +5,7 @@ import {outputHash,POST_OUTPUT_OPERATION} from '../src/headless/post-output-cont
 import {HUB_VERSION} from '../src/version.js';
 
 const copy=value=>structuredClone(value);
-function setup({profile=false,continuity=true,independent=true,enabled=true,paused=false,mode='rp',partial=false,failEmotion=false,failSession=false,vault=false}={}){
+export function setup({profile=false,continuity=true,independent=true,enabled=true,paused=false,mode='rp',partial=false,failEmotion=false,failSession=false,vault=false}={}){
  const text='Aster answers calmly.'+(profile?'':'\n[[SR_STATE]]\nC0|a10|c80|anger0|joy25|fear0|sadness0|shame0|interest20\n[[/SR_STATE]]');
  const context={chat:[{is_user:true,mes:'Please explain.',extra:{sceneReaderMessageId:'user'}},{is_user:false,mes:text,swipe_id:0,extra:{sceneReaderMessageId:'reply'}}]};
  const record={preferences:{profileEmotionJudgment:profile},characterStateEvents:[],pendingPlan:{inputKey:'input'},lastJudgment:{inputKey:'input',payload:'Synthetic preparation'},appExecutionV1:{jobId:'prior-preparation',binding:'prior',scope:'synthetic',state:'completed'}};

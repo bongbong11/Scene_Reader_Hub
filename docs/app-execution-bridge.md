@@ -41,6 +41,9 @@ For the separate optional completed-answer collection operation, see
 [post-output runtime and ownership](post-output-runtime.md). Its additional
 capabilities are independent of judge-runtime-v1; `headless-postprocess` alone
 does not mean the host supports collectors triggered by the later main answer.
+The deferred collection operation stores results privately and applies them in
+the foreground; it negotiates separately without guarded-cas-commit. This does
+not relax the direct judgment/storage contract below.
 
 Use `src/headless/executor.js` and its `createHeadlessExecutor` entry point.
 [Headless runtime adapters, guarded storage and executable examples](headless-runtime.md)

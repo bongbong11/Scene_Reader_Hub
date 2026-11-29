@@ -66,9 +66,10 @@ async function init() {
         deps.runEventTask(deps.clearInjection, wasDebug ? '중단된 검사용 주입을 비우지 못했습니다.' : '중단된 생성의 주입을 비우지 못했습니다.');
         if(stoppedRecord)deps.runEventTask(()=>deps.persistChat(stoppedKey,stoppedRecord),'중단된 생성의 진행 상태를 저장하지 못했습니다.');
     });
-    if (deps.event_types.GENERATION_ENDED) deps.eventSource.on(deps.event_types.GENERATION_ENDED, () => { (deps.finishPresetRequest||deps.resetPresetRequest)?.();deps.pendingGenerationType = '';deps.hub?.endCycle(); });
+    if (deps.event_types.GENERATION_ENDED) deps.eventSource.on(deps.event_types.GENERATION_ENDED, () => { (deps.finishPresetRequest||deps.resetPresetRequest)?.();deps.pendingGenerationType = '';deps.hub?.endCycle();deps.resumePostOutput?.(); });
     await deps.clearInjection();
     deps.initVisibility?.();
+    deps.initPostOutput?.();
     if(deps.chatReadyKey===deps.stateChatKey())deps.analysis?.restore?.();
     deps.noteDiagnostic?.('startup_ready',{module:'src/lifecycle/startup.js',status:'succeeded',version:HUB_VERSION});
 }

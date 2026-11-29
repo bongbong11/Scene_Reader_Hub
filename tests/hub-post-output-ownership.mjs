@@ -20,14 +20,4 @@ const target={chatKey:'room',message:{mes:'PRIVATE_BODY',swipe_id:0,extra:{scene
 {const h=surface();assert.equal((await createPostOutputOwnership(h)(target)).local,false);assert.ok(!JSON.stringify(h.packets).includes('PRIVATE_BODY'));}
 {const h=surface();h.lose=true;const logs=[];await assert.rejects(createPostOutputOwnership({...h,report:(...value)=>logs.push(value)})(target),{code:'APP_PENDING'});assert.ok(!JSON.stringify(logs).includes('PRIVATE_BODY'));assert.equal(h.packets.filter(p=>p.method==='output-claim').length,1);}
 {const h=surface();await createPostOutputOwnership(h)(target);delete h.window.SceneReaderExecutionBridge;await assert.rejects(createPostOutputOwnership(h)(target),{code:'APP_PENDING'});}
-function browser(h){
- const context={chat:[{is_user:true,mes:'Input'},{is_user:false,...structuredClone(target.message)}]},rec={preferences:{}},cycle={mode:'rp',startedAt:'time',stateRoster:[]};let saves=0,release;
- const queue=new Promise(resolve=>{release=resolve;});
- const deps={window:h.window,getContext:()=>context,stateChatKey:()=>target.chatKey,activeGenerationCycle:cycle,analysis:{cancellationToken:0,queue:()=>queue,observe:async()=>{}},messageSnapshot,stableFingerprint,
-  record:()=>rec,collectMainOutputState:()=>({found:false}),settings:{enabled:true},STATE_COLLECTOR_MODE:'main-output',messageSnapshots:new Map(),storeStateEvent:()=>{},latestStateForChat:()=>[],renderAll:()=>{},persistChat:async()=>{saves++;}};
- return {deps,context,release,get saves(){return saves;}};
-}
-{const h=surface(),b=browser(h);await createOutputEvents(b.deps).onCharacterMessageReceived(1);assert.equal(b.saves,0,'native-owned output never enters browser collectors');}
-{const h=surface();h.owner='browser';const b=browser(h),pending=createOutputEvents(b.deps).onCharacterMessageReceived(1);await new Promise(resolve=>setImmediate(resolve));assert.equal(h.packets.filter(p=>p.method==='output-release').length,0);b.release({status:'complete'});await pending;assert.equal(h.packets.at(-1).method,'output-release');assert.equal(h.packets.at(-1).state,'settled');assert.equal(b.saves,1);}
-{const h=surface();h.owner='browser';const b=browser(h);h.onClaim=()=>{b.context.chat[1].mes='Edited';};await createOutputEvents(b.deps).onCharacterMessageReceived(1);assert.equal(b.saves,0);assert.equal(h.packets.at(-1).state,'unknown');}
-console.log('Post-output ownership: unsupported/browser fallback, frame checks, native exclusion, lost claim, private packets, complete collection wait and source edits passed.');
+console.log('Legacy direct-commit ownership adapter checks passed.');

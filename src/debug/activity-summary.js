@@ -15,6 +15,8 @@ export function activitySummary(e){
  case 'APP_POSTOUTPUT_OWNED':return row('분석','답변 후 수집 · 앱에서 처리');
  case 'APP_POSTOUTPUT_BROWSER':return row('분석','답변 후 수집 · 브라우저에서 처리');
  case 'APP_POSTOUTPUT_PENDING':return row('분석','답변 후 수집 · 작업 상태 확인 필요');
+ case 'APP_POSTOUTPUT_APPLIED':return row('분석','앱 수집 결과 · 기존 저장 경로로 반영');
+ case 'APP_POSTOUTPUT_DISCARDED':return row('분석','앱 수집 결과 · 원본 변경으로 미반영');
  case 'CHARACTER_STATE_PREPARED':return row('주입','감정 자료 주입 준비',{인물:count(e.count),항목:count(e.fieldCount)});
  case 'CHARACTER_STATE_RECEIPT':return row('주입','감정 자료 전송문 확인',{결과:receipts[e.resultStatus]||'확인 불가'});
  case 'PRESET_ENTRY_SAVED':return row('저장·설정','프리셋 주입 항목 저장 완료',{종류:e.kind==='world'?'세계관·시즌':e.kind==='character'?'인물 판독':'기본 판정·전개'});

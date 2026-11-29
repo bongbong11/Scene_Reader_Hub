@@ -2,10 +2,8 @@ import {completeProgress} from '../scene/progress-tracking.js';
 import {isMessageHidden} from '../context/visibility.js';
 import {selectedStateSwipe} from "../character/state-contract.js";
 import {captureDiagnostic} from '../character/state-coverage.js';
-import {createPostOutputOwnership} from '../adapters/post-output-ownership.js';
 
-export function createOutputEvents(deps,{completeCollections=false}={}) {
-const claimOutput=completeCollections?null:createPostOutputOwnership({window:deps.window,report:deps.noteDiagnostic});
+export function createOutputEvents(deps,{completeCollections=false,claimOutput=null}={}) {
 async function processCharacterMessageReceived(messageId,tasks) {
     const chatKey=deps.stateChatKey();
     const rec = deps.record();
@@ -107,13 +105,15 @@ async function onCharacterMessageReceived(messageId) {
     const cycle=deps.activeGenerationCycle,chatKey=deps.stateChatKey(),type=deps.pendingGenerationType,analysis=deps.analysis,cancellationToken=analysis?.cancellationToken;
     const mode=cycle?.mode||deps.generationMode||'rp';
     const index=Number.isInteger(Number(messageId))?Number(messageId):(deps.getContext().chat||[]).length-1;
-    const before=claimOutput&&typeof deps.window?.SceneReaderExecutionBridge?.request==='function'?JSON.stringify(deps.messageSnapshot(deps.getContext().chat)):null;
-    const owner=claimOutput?await claimOutput({chatKey,message:deps.getContext().chat?.[index],outputIndex:index}):{local:true};
+    const claimed=claimOutput?.({chatKey,message:deps.getContext().chat?.[index],outputIndex:index});
+    const owner=claimed?await claimed:{local:true};
     if(!owner.local)return;
     const tasks=[];let settled=false;
     try{
-    if(chatKey!==deps.stateChatKey()||(before!==null&&before!==JSON.stringify(deps.messageSnapshot(deps.getContext().chat)))||deps.activeGenerationCycle!==cycle||analysis?.cancellationToken!==cancellationToken)return;
+    owner.assert?.();
+    if(claimed&&(chatKey!==deps.stateChatKey()||deps.activeGenerationCycle!==cycle||analysis?.cancellationToken!==cancellationToken))return;
     await processCharacterMessageReceived(messageId,tasks);
+    if(completeCollections)await Promise.all(tasks);
     if(chatKey===deps.stateChatKey()&&mode==='rp'&&deps.settings.enabled&&cycle?.startedAt&&analysis?.cancellationToken===cancellationToken)
         await (completeCollections||owner.wait?analysis?.queue(index):analysis?.observe(index,{generationType:type||'normal'}));
     if(completeCollections||owner.wait)await Promise.all(tasks);
