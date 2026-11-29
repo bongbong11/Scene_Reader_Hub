@@ -35,6 +35,12 @@ An unsupported/missing hello leaves the browser path in place, unless an
 unresolved earlier app job is recorded. A four-second hello timeout is not a
 job execution timeout. It is safe to use the browser only before any submission.
 
+## Shared executor
+
+Use `src/headless/executor.js` and its `createHeadlessExecutor` entry point.
+[Headless runtime adapters, guarded storage and executable examples](headless-runtime.md)
+provide the host binding contract. Do not reimplement decision criteria in the app.
+
 ## Scope of judge-runtime-v1
 
 The operation is a complete Hub **judgment preparation** job: existing context,

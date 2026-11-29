@@ -20,7 +20,7 @@ import {storyElements,storyDirectionBeat} from '../world/story-direction.js';
 
 export function createGateStage(deps) {
 async function prepareGate(run,frame) {
-(frame.memoryNode = deps.document.getElementById('sr-memory-status'));
+(frame.memoryNode = deps.document?.getElementById?.('sr-memory-status'));
     if (frame.memoryNode) {
         frame.memoryNode.textContent = MEMORY_REFERENCE_ENABLED ? deps.memoryStatusText(frame.prefs, frame.memory.status) : '준비 중 · 현재 RP 판독에서는 사용하지 않습니다.';
     }

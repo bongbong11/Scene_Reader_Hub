@@ -16,7 +16,7 @@ export function createAppJudge(deps,{sourceRevisionKey,verifyAppliedJudgment}){
   const baseline=copy(rec);
   const assertCurrent=()=>{const ctx=deps.getContext();const nowMessages=(ctx.chat||[]).map((m,index)=>({index,id:m.extra?.sceneReaderMessageId||m.send_date||null,mes:m.mes,is_user:m.is_user,hidden:isMessageHidden(m),swipe_id:m.swipe_id,extra:{ooc_chat:m.extra?.ooc_chat}}));const now={chatKey:deps.stateChatKey(),messages:nowMessages,sourceKey:sourceRevisionKey(baseline,deps.selectedWorld(deps.record())),inputKey:deps.currentInputKey(pending,options.cycleSalt||''),pending};if(sha256Fallback(JSON.stringify(now))!==binding)throw appError('APP_STALE');};
   const settings=Object.fromEntries(Object.entries(deps.settings).filter(([key])=>!/secret|password|api.?key|credential|access.?token/i.test(key)));
-  return {binding,identity,assertCurrent,payload:copy({contract:1,runtimeVersion:HUB_VERSION,binding,identity,options:{force:Boolean(options.force),pendingUserText:pending,cycleSalt:options.cycleSalt||''},settings,record:rec,world,characters:deps.characterStore,history:await deps.loadStateHistory()})};
+  return {binding,identity,assertCurrent,payload:copy({contract:1,runtimeVersion:HUB_VERSION,binding,identity,options:{force:Boolean(options.force),pendingUserText:pending,cycleSalt:options.cycleSalt||''},settings,independentEmotion:Boolean(deps.emotionStorage?.enabled(deps.stateChatKey())),record:rec,world,characters:deps.characterStore,history:await deps.loadStateHistory()})};
  }
  return createAppExecution({window:deps.window,document:deps.document,snapshot,report:deps.noteDiagnostic,
   apply:async(job,current,guard,status)=>{
