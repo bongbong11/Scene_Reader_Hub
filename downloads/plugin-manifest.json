@@ -18,11 +18,6 @@
       "sha256": "88581ee0077fef6a0f47e60f9a7b2ade40752a78688ab3bdfaf75dc015f4bc23"
     },
     {
-      "path": "retrieval-cache.cjs",
-      "bytes": 3847,
-      "sha256": "fe3546ae43881614d52f668a30ce70281657eb38d8237f8608a31d9435873066"
-    },
-    {
       "path": "retrieval/host.cjs",
       "bytes": 6877,
       "sha256": "12761df0af4c2d62ce382434393df048f3c72fbe46ec0a7c7b62d43b70bf9376"
@@ -43,9 +38,9 @@
       "sha256": "ebd7e179b607b20805766ea8a5d6e54d5d3a1eb2bb3ee4d6744349ae6e86d986"
     },
     {
-      "path": "storage.cjs",
-      "bytes": 6702,
-      "sha256": "7186b2e83838ed9a45290a73e26460cfbe774132737ea4554fc5bb509b0f9873"
+      "path": "retrieval-cache.cjs",
+      "bytes": 3847,
+      "sha256": "fe3546ae43881614d52f668a30ce70281657eb38d8237f8608a31d9435873066"
     },
     {
       "path": "storage/backup-archive.cjs",
@@ -181,6 +176,11 @@
       "path": "storage/world-library.cjs",
       "bytes": 1552,
       "sha256": "7ff6af39cbad208a277cebae247be542a865914f7d100f411cc9fc102ab0d1b5"
+    },
+    {
+      "path": "storage.cjs",
+      "bytes": 6702,
+      "sha256": "7186b2e83838ed9a45290a73e26460cfbe774132737ea4554fc5bb509b0f9873"
     },
     {
       "path": "vendor/character-core.mjs",
