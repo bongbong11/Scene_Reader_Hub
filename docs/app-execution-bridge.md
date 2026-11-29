@@ -1,7 +1,7 @@
 # Optional application execution bridge, version 1
 
-This contract is application-neutral. An output-notification channel is NOT an execution bridge.
-Ordinary browsers and apps without this contract retain the existing browser pipeline.
+This is an optional, application-neutral execution protocol.
+Clients without this protocol retain the existing browser pipeline.
 
 ## Native trust boundary
 
@@ -50,7 +50,7 @@ and run the ordinary pipeline with isolated host adapters.
 Native code owns retries/cancellation and postprocessing of requests started
 inside this job. Keep job state and results even if the visible page disconnects.
 Browser visibility or RPC connection closure MUST NOT cancel execution.
-Native Android lifecycle support must be implemented by the app, according to
+Native background lifecycle support must be implemented by the app, according to
 its platform requirements; a JavaScript promise alone is insufficient.
 
 This operation does NOT generate the main RP answer or relocate collectors
@@ -160,5 +160,5 @@ and origin denial on native side, scoped account changes, lost submit ACK,
 reconnect/reload, long hidden period, screen off, cancel ACK loss, late/duplicate
 completion, source edit/delete/swipe/room switch, storage failure/CAS conflict,
 native process restart, no duplicate billing calls, and zero idle polling.
-Use synthetic ST data. Extension mocks cannot validate Android lifecycle or
+Use synthetic test data. Extension mocks cannot validate native background lifecycle or
 native origin enforcement; those remain mandatory app-side tests.
