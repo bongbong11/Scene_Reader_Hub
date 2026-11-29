@@ -4,7 +4,8 @@ import {tmpdir} from 'node:os';
 import path from 'node:path';
 import {createRequire} from 'node:module';
 import {createHeadlessStorage} from '../src/headless/storage.js';
-import {chatRef} from '../src/storage/shared-document.js';
+import {chatRef,documentKey,envelope} from '../src/storage/shared-document.js';
+import {createPostOutputEmotionStorage} from '../src/headless/post-output-emotions.js';
 const require=createRequire(import.meta.url),tx=require('../server-plugin/storage/transactions.cjs'),chunks=require('../server-plugin/storage/chunks.cjs'),paths=require('../server-plugin/storage/paths.cjs');
 const root=await mkdtemp(path.join(tmpdir(),'sr-headless-cas-')),key='legacy:sessions/'+chatRef('synthetic-room')+'.json';let valid=true,locked=0;
 async function post(route,b){
@@ -26,6 +27,14 @@ try{
  await storage.compareAndCommit(request);
  const result=await storage.read('synthetic-room');assert.deepEqual(result.chat.appExecutionV1,marker);assert.equal(result.chat.unrelated,'preserve');
  await assert.rejects(storage.compareAndCommit(request),{code:'APP_STALE'});
+ const emotionKey=documentKey('emotion',chatRef('synthetic-room'));
+ await tx.writeDocument(root,emotionKey,envelope('emotion',chatRef('synthetic-room'),{sourceScope:'synthetic-source',characterStateEvents:[],characterStateCapture:null}));
+ const emotions=createPostOutputEmotionStorage({post}),priorEmotion=await emotions.read('synthetic-room');
+ const emotionWrite={chatKey:'synthetic-room',expected:priorEmotion,data:{...priorEmotion.data,characterStateCapture:{status:'collected',count:1}}};
+ await emotions.compareAndCommit(emotionWrite);
+ assert.deepEqual((await emotions.read('synthetic-room')).data,emotionWrite.data);
+ await assert.rejects(emotions.compareAndCommit(emotionWrite),{code:'APP_STALE'});
+ assert.equal((await storage.read('synthetic-room')).chat.characterStateCapture,undefined,'independent emotion never enters the session');
  valid=false;await assert.rejects(storage.compareAndCommit({...request,expected:result}),{code:'APP_STALE'});
  console.log('Headless storage: existing shared router and real chunk/CAS backend, readback marker, retained fields, stale revision and source/cancel guard passed.');
 }finally{await rm(root,{recursive:true,force:true});}

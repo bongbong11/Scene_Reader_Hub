@@ -37,6 +37,11 @@ job execution timeout. It is safe to use the browser only before any submission.
 
 ## Shared executor
 
+For the separate optional completed-answer collection operation, see
+[post-output runtime and ownership](post-output-runtime.md). Its additional
+capabilities are independent of judge-runtime-v1; `headless-postprocess` alone
+does not mean the host supports collectors triggered by the later main answer.
+
 Use `src/headless/executor.js` and its `createHeadlessExecutor` entry point.
 [Headless runtime adapters, guarded storage and executable examples](headless-runtime.md)
 provide the host binding contract. Do not reimplement decision criteria in the app.
