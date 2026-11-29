@@ -722,7 +722,7 @@ let {onCharacterMessageReceived, onUserMessageSent, rollbackChangedOutput, onAss
     get window() { return window; },
 });
 
-let {judgmentFailureState, sourceRevisionKey, stagedRecord, sourceUserRpForOutput, registerSceneOpportunity, commitPriorVerification, runJudge, executeJudge} = createSceneExecution({
+let {resumeAppJudgment, judgmentFailureState, sourceRevisionKey, stagedRecord, sourceUserRpForOutput, registerSceneOpportunity, commitPriorVerification, runJudge, executeJudge} = createSceneExecution({
     get emotionStorage(){return emotionStorage;},
     seasonalDate,
     checkVisibility:()=>visibility?.check(),
@@ -997,6 +997,7 @@ const sharedStorageUi=createSharedStorageUi({document,service:sharedStorage,getC
     refresh:()=>{setFormValues();renderAll();},notify:vaultNotice});
 window.SceneReaderHub=Object.freeze({companionStorage,diagnostics:()=>hub.snapshot(),canUseKnowledgeVault:vaultLauncher.canUse,openKnowledgeVault:vaultLauncher.open});
 jQuery(() => void (startupPromise=init().then(()=>{
+    void resumeAppJudgment();
     sharedStorageUi.watchDeletions(eventSource,event_types);
     registerSlashCommands({getContext,hub,document,openSceneReader,saveGlobal,setFormValues,invalidateReasonerJobs,clearInjection,updateStatus,diagnosticSnapshot,noteDiagnostic,get settings(){return runtime.settings;}});
 })).catch((error) => {

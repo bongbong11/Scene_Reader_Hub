@@ -21,7 +21,7 @@ const host={sources:['nanogpt'],async prepare(req,options){
     return {index,embedBatch:async texts=>{liveEmbeds++;assert.ok(texts.length<=10);return texts.map(()=>[1,0,0]);}};
 }};
 const handlers=new Map();
-registerRetrieval({post:(route,handler)=>handlers.set(route,handler)},{host});
+registerRetrieval({post:(route,handler)=>handlers.set(route,handler)},{host,getNanoKey:async()=> 'synthetic-private-embedding-key'});
 const user={directories:{root:'synthetic-user',vectors:'synthetic-vectors'}};
 async function invoke(action,body,auth=user){
     const handler=handlers.get('/retrieval/vector/:action');

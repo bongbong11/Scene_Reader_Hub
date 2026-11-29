@@ -7,6 +7,11 @@ const count=v=>Number.isSafeInteger(v)&&v>=0?v:0;
 export function activitySummary(e){
  const row=(category,result,detail={})=>({category,result,detail:{...(Number.isSafeInteger(e.outputIndex)&&e.outputIndex>=0?{대상답변:e.outputIndex}:{}),...detail}});
  switch(e.code){
+ case 'APP_SUBMITTING':return row('분석','앱 판독 접수 확인 중');
+ case 'APP_ACCEPTED':return row('분석','앱 판독 접수 완료');
+ case 'APP_RESULT_APPLIED':return row('주입','앱 판독 결과 복원 · 주입 준비');
+ case 'APP_CANCEL_REQUESTED':return row('분석','앱 판독 취소 요청');
+ case 'APP_CANCELLED':return row('분석','앱 판독 취소 확인');
  case 'CHARACTER_STATE_PREPARED':return row('주입','감정 자료 주입 준비',{인물:count(e.count),항목:count(e.fieldCount)});
  case 'CHARACTER_STATE_RECEIPT':return row('주입','감정 자료 전송문 확인',{결과:receipts[e.resultStatus]||'확인 불가'});
  case 'PRESET_ENTRY_SAVED':return row('저장·설정','프리셋 주입 항목 저장 완료',{종류:e.kind==='world'?'세계관·시즌':e.kind==='character'?'인물 판독':'기본 판정·전개'});

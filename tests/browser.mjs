@@ -111,7 +111,9 @@ const server=http.createServer(async(req,res)=>{try{
     if(req.url.startsWith('/api/plugins/scene-reader-jev/')){
         let raw='';for await(const part of req)raw+=part;const body=raw?JSON.parse(raw):{};requests.push({url:req.url,body});
         res.setHeader('Content-Type','application/json');let result={ok:true};
-        if(req.url.endsWith('/bootstrap'))result={...store,ok:true,storageVersion:3,migrated:true,keyStatus:'저장됨 ····mock',backups:[]};
+        if(req.url.endsWith('/storage/retrieval/nanogpt/key-status'))result={ok:true,saved:Boolean(retrievalSecrets.scene_reader_nanogpt_key)};
+        else if(req.url.endsWith('/storage/retrieval/nanogpt/key')){retrievalSecrets.scene_reader_nanogpt_key=body.key;result={ok:true};}
+        else if(req.url.endsWith('/bootstrap'))result={...store,ok:true,storageVersion:3,migrated:true,keyStatus:'저장됨 ····mock',backups:[]};
         else if(req.url.endsWith('/key'))result={ok:true,keyStatus:body.key?'저장됨 ····mock':'저장된 키 없음'};
         else if(req.url.endsWith('/transaction')){store.chat=body.chat;store.history=body.history;}
         else if(req.url.endsWith('/settings')){if(failWorldWrite){failWorldWrite=false;res.statusCode=500;res.end(JSON.stringify({error:'Simulated world save failure'}));return;}store.settings=body.settings;}
@@ -865,7 +867,8 @@ await mkdir(path.join(root,'artifacts'),{recursive:true});await page.screenshot(
     await page.locator('#sr-retrieval-key').fill('nano-test-secret');
     await page.locator('#sr-retrieval-key-save').click();
     await page.waitForFunction(()=>document.getElementById('sr-retrieval-key-status').textContent.includes('저장됨'));
-    assert.equal(retrievalSecrets.api_key_nanogpt,'nano-test-secret');
+    assert.equal(retrievalSecrets.scene_reader_nanogpt_key,'nano-test-secret');
+    assert.equal(retrievalSecrets.api_key_nanogpt,undefined,'private embedding key never enters the public host key store');
     assert.doesNotMatch(JSON.stringify(store.settings),/nano-test-secret/,'the extension never persists the embedding key');
     await page.locator('#sr-retrieval-test').click();
     await page.waitForFunction(()=>document.getElementById('sr-retrieval-key-status').textContent.includes('연결 성공'));

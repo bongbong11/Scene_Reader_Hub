@@ -12,6 +12,7 @@ import {createDecisionResolution} from '../decision/resolve.js';
 import {createInjectionPreparation} from '../injection/prepare.js';
 import {createJudgmentCommit} from '../storage/judgment.js';
 import {selectCapabilities} from '../shared/capabilities.js';
+import {createAppJudge} from './app-judge.js';
 
 export function createSceneExecution(deps) {
  const failureStop=createFailureStop({onChange:()=>deps.hub.report('lifecycle','LAST_FAILURE_CHANGED',{needsAttention:Boolean(failureStop.snapshot()),automaticBlocked:false})});
@@ -29,6 +30,7 @@ const {resolveDecision}=createDecisionResolution(selectCapabilities(services,["n
 const {prepareInjection}=createInjectionPreparation(selectCapabilities(services,["noteDiagnostic","JEV_MODEL","actionPlanSummary","buildCharacterInjection","buildContinuityInjection","buildInjection","characterStore","continuityView","fixedDecision","getContext","isVisibleRoleplayMessage","ownerPrompt","pendingPlanEffects","resolveLiveCharacterPlan","reversibleStateSnapshot","settings","stableFingerprint"]));
 const {commitJudgment}=createJudgmentCommit(selectCapabilities(services,["emotionStorage","STATE_HISTORY_LIMIT","StaleRunError","applyStoredInjection","chatRecords","noteDiagnostic","persistChat","queueWrite","renderAll","saveStateHistory","stateHistoryCache","storagePost","storageVersion","updateActivity","updateStatus","verifyAppliedJudgment","window"]));
  Object.assign(services,{sourceRevisionKey,stagedRecord,verifyAppliedJudgment,sourceUserRpForOutput,registerSceneOpportunity,commitPriorVerification});
+ const appJudge=createAppJudge(deps,{sourceRevisionKey,verifyAppliedJudgment});
 function releaseBusy(run) {
  for(const resolve of [run.resolveGate,run.resolveDecision].filter(Boolean)) {
   resolve();
@@ -43,7 +45,7 @@ async function runJudge(options={}) {
  return deps.hub.run({key,inputKey,trigger:options.trigger||'manual'},async run=>{
   run.controller.signal.addEventListener('abort',()=>releaseBusy(run),{once:true});
   deps.noteDiagnostic?.('judge_started',{runKey:key,inputKey,force:Boolean(options.force)});
-  try {const result=await executeJudge(run,{...options,recoveryAttempt:Boolean(stopped && options.force)});if(run.timeout)throw run.timeout;if(result)failureStop.recovered();deps.noteDiagnostic?.(result?'judge_finished':'judge_skipped',{runKey:key,inputKey});return result;}
+  try {const result=await appJudge.run(options,run.controller.signal,()=>executeJudge(run,{...options,recoveryAttempt:Boolean(stopped && options.force)}));if(run.timeout)throw run.timeout;if(result)failureStop.recovered();deps.noteDiagnostic?.(result?'judge_finished':'judge_skipped',{runKey:key,inputKey});return result;}
   catch(error){if(!run.owns()||(!run.timeout&&(error instanceof deps.StaleRunError||!run.valid()))){deps.noteDiagnostic?.('judge_cancelled',{runKey:key,inputKey});return null;}deps.noteDiagnostic?.('judge_failed',{runKey:key,inputKey,error:String(error.message||error)});if(!error.activityReported){await deps.clearInjection({chatKey:run.identity,owns:run.owns});if(!run.owns())return null;deps.updateActivity('판독 실패 · '+error.message,{error:true});error.activityReported=true;}throw run.timeout||error;}
  });
 }
@@ -66,5 +68,5 @@ const executeJudge=createPipeline({stages:[{stage:'context',module:'src/context/
  },
  finalize:releaseBusy
 });
-return {judgmentFailureState,sourceRevisionKey,stagedRecord,sourceUserRpForOutput,registerSceneOpportunity,commitPriorVerification,runJudge,executeJudge};
+return {resumeAppJudgment:appJudge.resume,judgmentFailureState,sourceRevisionKey,stagedRecord,sourceUserRpForOutput,registerSceneOpportunity,commitPriorVerification,runJudge,executeJudge};
 }
