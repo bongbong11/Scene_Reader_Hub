@@ -1,14 +1,7 @@
 // A dedicated typed-decision transport. Never forwards chat presets or billing overrides.
 const MODELS = new Set(['typesafe/jev-1.14', 'typesafe/jev-1.13']);
-const BASE = 'https://nano-gpt.com/api/subscription/v1';
+const BASE = 'https://api.nano-gpt.com/api/v1';
 const failure = (code, message, status = 400) => Object.assign(new Error(message), {code, status, nanoSafe:true});
-function assertSubscription(usage) {
-    // The subscription URL alone does NOT prevent paid-balance fallback.
-    if (usage?.routing?.paidSpendPolicyAllowsBalance !== false)
-        throw failure('NANO_SUBSCRIPTION_ONLY_REQUIRED', '나노GPT API 키의 Billing을 Subscription only로 설정하세요. 잔액 사용 차단을 확인하지 못해 판독하지 않았습니다.');
-    if (usage.routing.recommendedMode !== 'subscription')
-        throw failure('NANO_SUBSCRIPTION_UNAVAILABLE', '나노GPT 구독을 사용할 수 없습니다. 구독 상태와 사용 한도를 확인하세요. 잔액으로 전환하지 않습니다.', 403);
-}
 async function readResponse(response) {
     if (!response.ok) {
         const status = response.status;
@@ -38,16 +31,14 @@ function readAnswers(data, questions) {
     return Object.fromEntries(Object.keys(questions).filter(name => Object.hasOwn(answers, name)).map(name => [name, answers[name]]));
 }
 async function decide({key, body, signal, fetchImpl = fetch}) {
-    if (!key) throw failure('NANO_KEY_MISSING', '나노GPT 구독 전용 API 키를 먼저 저장하세요.', 401);
+    if (!key) throw failure('NANO_KEY_MISSING', '나노GPT API 키를 먼저 저장하세요.', 401);
     if (!MODELS.has(body?.model)) throw failure('NANO_MODEL_INVALID', 'Jev 1.14 또는 Jev 1.13을 선택하세요.');
     if (!body.questions || typeof body.questions !== 'object' || Array.isArray(body.questions) || !Object.keys(body.questions).length)
         throw failure('NANO_QUESTIONS_MISSING', 'Jev 판독 질문이 없습니다.');
     const payload = JSON.stringify({model:body.model, messages:[{role:'user', content:JSON.stringify(body.state ?? {})}], stream:false, response_format:{type:'questions', questions:body.questions}});
     if (Buffer.byteLength(payload) > 1_000_000) throw failure('NANO_REQUEST_TOO_LARGE', 'Jev 판독 요청이 너무 큽니다.', 413);
     const headers = {Authorization:`Bearer ${key}`, 'Content-Type':'application/json', Accept:'application/json'};
-    // Check current policy on every call, including connection tests. No paid retry route.
-    const usage = await request(`${BASE}/usage`, {headers, signal, redirect:'error'}, fetchImpl, 'subscription');
-    assertSubscription(usage);
+    // Only allowlisted Jev models reach the provider; billing is owned by the API key.
     signal?.throwIfAborted();
     const data = await request(`${BASE}/chat/completions`, {method:'POST', headers, body:payload, signal, redirect:'error'}, fetchImpl, 'decision');
     try { return {model:body.model,answers:readAnswers(data, body.questions)}; }
@@ -62,7 +53,7 @@ function register(router, {pathsFor, load, save, storageHandler}) {
         await save(files.root,files.secret,saved);
         res.json({ok:true,keyStatus:key?'저장됨':'저장된 키 없음'});
     }));
-    router.post('/nanogpt/systemone', async (req,res) => {
+    async function handleNanoJev(req,res) {
         const controller=new AbortController(), timeout=setTimeout(()=>controller.abort(),30000);
         const disconnected=()=>{if(!res.writableEnded)controller.abort();};
         res.on('close',disconnected);
@@ -79,6 +70,8 @@ function register(router, {pathsFor, load, save, storageHandler}) {
                 phase:safe?error.phase:undefined,
             });
         } finally {clearTimeout(timeout);res.off('close',disconnected);}
-    });
+    }
+    router.post('/nanogpt/systemone',handleNanoJev);
+    return handleNanoJev;
 }
-module.exports={register,decide,assertSubscription};
+module.exports={register,decide};

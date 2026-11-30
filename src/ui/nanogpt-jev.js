@@ -20,7 +20,7 @@ export function bindNanoJev(deps) {
     const invalidate=()=>{deps.invalidateReasonerJobs();deps.invalidatePreparedJudgment();};
     el('sr-jev-connection')?.addEventListener('change',event=>void run(async()=>{
         const value=event.target.value;invalidate();await deps.clearInjection();await deps.saveGlobal('jevConnection',value);renderJevConnection(deps);
-        status('구독 전용 키를 저장하거나 저장된 키 연결 확인을 누르세요.');
+        status('나노GPT 키를 저장하거나 저장된 키 연결 확인을 누르세요.');
     }));
     el('sr-nano-jev-model')?.addEventListener('change',event=>void run(async()=>{
         const value=event.target.value;invalidate();await deps.clearInjection();await deps.saveGlobal('jevNanoModel',value);status('모델을 바꿨습니다. 연결 확인을 눌러 주세요.');
@@ -29,7 +29,7 @@ export function bindNanoJev(deps) {
         const value=event.target.value;invalidate();await deps.clearInjection();await deps.saveGlobal('jevOfficialModel',value);deps.updateKeyStatus('모델을 바꿨습니다. 연결 확인을 눌러 주세요.');
     }));
     const probe=async key=>{
-        status('구독 전용 키와 Jev 판독 응답 확인 중…');
+        status('나노GPT 키와 Jev 판독 응답 확인 중…');
         const data=await deps.callJev({state:{text:'Scene Reader connection test.'},questions:{connection:{type:'choice',instructions:'Is this explicitly a connection test?',criteria:{yes:'Explicit connection test.',no:'Not a connection test.'}}}},30000,null,{provider:'nanogpt',model:deps.settings.jevNanoModel||'typesafe/jev-1.14',key});
         if(data.answers.connection?.choice!=='yes')throw new Error('나노GPT Jev 연결 확인 판독값이 올바르지 않습니다.');
     };
@@ -39,12 +39,12 @@ export function bindNanoJev(deps) {
         if(settings!==deps.settings)throw new Error('설정을 다시 불러왔습니다. 현재 계정에서 키 저장을 다시 눌러 주세요.');
         await deps.storagePost('nanogpt/key',{key});
         if(input.value.trim()===key)input.value='';invalidate();
-        status(key?'구독 전용 확인 · 나노GPT 키 저장 완료':'저장된 나노GPT 키를 삭제했습니다.');
+        status(key?'Jev 연결 확인 · 나노GPT 키 저장 완료':'저장된 나노GPT 키를 삭제했습니다.');
         notifySceneReaderToast(deps.window,'success',key?'나노GPT 키를 서버에 저장했습니다.':'나노GPT 키를 삭제했습니다.','씬판독기');
     }));
     el('sr-nano-jev-test')?.addEventListener('click',()=>void run(async()=>{
         if(el('sr-nano-jev-key').value.trim())throw new Error('새 키는 키 저장을 먼저 누르세요.');
-        await probe('');status('구독 전용 확인 · Jev 판독 응답 확인');
+        await probe('');status('Jev 연결 확인 · Jev 판독 응답 확인');
         notifySceneReaderToast(deps.window,'success','나노GPT Jev 연결에 성공했습니다.','씬판독기');
     }));
     renderJevConnection(deps);

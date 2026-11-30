@@ -5,21 +5,21 @@ import {jevConnection} from '../src/adapters/jev-connection.js';
 const require=createRequire(import.meta.url),{decide,register}=require('../server-plugin/nanogpt-jev.cjs');
 const body={model:'typesafe/jev-1.14',state:{scene:'Synthetic scene'},questions:{q:{type:'choice',instructions:'Select.',criteria:{yes:'Yes',no:'No'}},n:{type:'noul',instructions:'True?'}}};
 const answers={q:{type:'choice',choice:'yes',confidence:0.9,probabilities:{yes:0.9,no:0.1}},n:{type:'noul',noul:0.7}};
-const calls=[];let usage={routing:{paidSpendPolicyAllowsBalance:false,recommendedMode:'subscription'}},failStatus=0;
+const calls=[];let failStatus=0;
 const fetchImpl=async(url,options)=>{
     calls.push({url,options});
-    if(url.endsWith('/usage'))return {ok:true,json:async()=>usage};
+    if(url.endsWith('/usage'))throw new Error('Subscription preflight must not run');
     return {ok:!failStatus,status:failStatus||200,json:async()=>({choices:[{message:{content:JSON.stringify({answers})}}]})};
 };
 assert.deepEqual(await decide({key:'synthetic-nano',body,fetchImpl}),{model:body.model,answers});
-assert.equal(calls.length,2);
-const sent=JSON.parse(calls[1].options.body);
+assert.equal(calls.length,1);
+const sent=JSON.parse(calls[0].options.body);
 assert.deepEqual(Object.keys(sent).sort(),['messages','model','response_format','stream']);
 assert.deepEqual(sent.response_format,{type:'questions',questions:body.questions});
 assert.deepEqual(sent.messages,[{role:'user',content:JSON.stringify(body.state)}]);
-assert.equal(calls[1].options.headers.Authorization,'Bearer synthetic-nano');
-assert.equal(calls[1].options.redirect,'error');
-assert.match(calls[1].url,/^https:\/\/nano-gpt.com\/api\/subscription\/v1\/chat\/completions$/);
+assert.equal(calls[0].options.headers.Authorization,'Bearer synthetic-nano');
+assert.equal(calls[0].options.redirect,'error');
+assert.match(calls[0].url,/^https:\/\/api\.nano-gpt\.com\/api\/v1\/chat\/completions$/);
 // Accept direct typed answers as well as the native-style wrapper, without
 // accepting unrelated JSON or relaxing the Hub's per-answer validation.
 for (const content of [answers, {answers}, {...answers,unrequested:{noul:1}}]) {
@@ -31,7 +31,7 @@ for (const content of ['invalid', '{}', '[]', '{"answers":{}}', '{"q":0.5}', '{"
     const invalidFetch=async(url,options)=>url.endsWith('/usage')?fetchImpl(url,options):{ok:true,json:async()=>({choices:[{message:{content}}]})};
     await assert.rejects(decide({key:'synthetic',body,fetchImpl:invalidFetch}),{code:'NANO_INVALID_RESPONSE',phase:'response',status:502});
 }
-for (const phase of ['subscription','decision']) {
+for (const phase of ['decision']) {
     for (const kind of ['network','upstream','json']) {
         const brokenFetch=async(url,options)=>{
             if(phase==='decision' && url.endsWith('/usage'))return fetchImpl(url,options);
@@ -45,18 +45,13 @@ for (const phase of ['subscription','decision']) {
         });
     }
 }
-for(const policy of [true,undefined]){
-    usage={routing:{paidSpendPolicyAllowsBalance:policy,recommendedMode:'subscription'}};calls.length=0;
-    await assert.rejects(decide({key:'synthetic',body,fetchImpl}),{code:'NANO_SUBSCRIPTION_ONLY_REQUIRED'});assert.equal(calls.length,1);
+for(const key of ['synthetic-normal-key','synthetic-subscription-key']){
+    calls.length=0;assert.deepEqual((await decide({key,body,fetchImpl})).answers,answers);
+    assert.equal(calls.length,1);assert.ok(!calls[0].url.includes('/usage'));
 }
-for(const mode of ['paygo','unavailable',undefined]){
-    usage={routing:{paidSpendPolicyAllowsBalance:false,recommendedMode:mode}};calls.length=0;
-    await assert.rejects(decide({key:'synthetic',body,fetchImpl}),{code:'NANO_SUBSCRIPTION_UNAVAILABLE'});assert.equal(calls.length,1);
-}
-usage={routing:{paidSpendPolicyAllowsBalance:false,recommendedMode:'subscription'}};
 for(const status of [400,401,403,404,429,500]){
     failStatus=status;calls.length=0;await assert.rejects(decide({key:'synthetic',body,fetchImpl}),{code:'NANO_UPSTREAM_ERROR',status});
-    assert.equal(calls.length,2,'No fallback to paid/native endpoint or another model');
+    assert.equal(calls.length,1,'No fallback to paid/native endpoint or another model');
 }
 failStatus=0;calls.length=0;
 await assert.rejects(decide({key:'synthetic',body:{...body,model:'unknown'},fetchImpl}),{code:'NANO_MODEL_INVALID'});assert.equal(calls.length,0);
@@ -110,4 +105,4 @@ try {
     await brokenRoutes['/nanogpt/systemone']({body,get:()=>''},response);
     assert.equal(status,502);assert.equal(delivered.code,'NANO_CONNECTION_FAILED');assert.doesNotMatch(JSON.stringify(delivered),/private|ENOENT/);
 } finally {globalThis.fetch=originalFetch;}
-console.log('NanoGPT Jev passed: typed requests, strict subscription policy, no paid fallback, model selection, separate credentials, cancellation and response normalization.');
+console.log('NanoGPT Jev passed: typed requests, no subscription preflight, Jev-only allowlist, no model fallback, model selection, separate credentials, cancellation and response normalization.');
